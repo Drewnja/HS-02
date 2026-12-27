@@ -102,4 +102,22 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not any(simulate(warmup + [(320, 340)] * 25)[-15:])
     assert not any(simulate(warmup + [(450, 400)] * 25)[-15:])
     assert not any(simulate(warmup + [(320, 220)] * 70)[-20:])
+
+    # A 3 C sag after reaching target should ask for at least 10 W at
+    # 20 V. The same reading during initial warm-up must retain normal gain.
+    ready = [(320, 320)] * 60
+    assert simulate(ready + [(320, 317)] * 14)[-1] >= 20
+    assert simulate([(320, 317)] * 60)[-1] < 20
+    # A hot iron cooling under load must still cut out on a stuck sensor.
+    for stuck in (300, 270, 42):
+        samples = ready + [(320, stuck)] * 60
+        assert not any(simulate(samples + [(320, 290)] * 20)[-20:])
+    # Genuine cooling followed by recovery, with over 40 J requested.
+    falling = [(320, 320 - i * 2) for i in range(1, 26)]
+    rebound = [(320, 270 + i * 2) for i in range(1, 26)]
+    trace = simulate(ready + falling + rebound + [(320, 315)] * 25)
+    assert max(trace[65:85]) == 80 and trace[-1] > 0
+    assert not any(simulate(ready + falling + [(0, 270)] * 10)[-10:])
+    for limit in (10, 20, 40, 65):
+        assert max(simulate(ready + falling, limit)) <= 2 * limit
 print("HS-02B PID tests passed")

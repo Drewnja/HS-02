@@ -42,18 +42,39 @@ static bool hs02bHeatFault(TemperatureType_t target, TemperatureType_t measuredX
   static bool latched = false;
   static int32_t baseline = 0;
   static uint32_t budgetUsed = 0;
+  static bool hot = false;
+  static int32_t previousTarget = 0, lastFall = 0;
+  static uint32_t sinceFall = 0;
+  constexpr uint32_t noResponseLimit = 40 * 200;
+  constexpr uint32_t contactLimit = 80 * 200;
   if (latched) {
     return true;
   }
+  if (target != previousTarget || target < 200 || measuredX10 < (target - 60) * 10) {
+    hot = false;
+  }
+  previousTarget = target;
   if (target <= 0 || measuredX10 >= target * 10 - 100 || measuredX10 >= baseline + 30) {
-    baseline = measuredX10;
-    budgetUsed = 0;
+    baseline = lastFall = measuredX10;
+    budgetUsed = sinceFall = 0;
+    if (target >= 200 && measuredX10 >= target * 10 - 20 && measuredX10 <= target * 10 + 20) {
+      hot = true;
+    }
   } else if (wattsX10 > 0) {
-    if (budgetUsed == 0) {
+    if (budgetUsed == 0 || measuredX10 < baseline) {
       baseline = measuredX10;
     }
     budgetUsed += wattsX10;
-    latched = budgetUsed >= 40 * 200; // 40 J requested without a 3 C rise
+    sinceFall += wattsX10;
+    // Only credit cooling after reaching the same hot setpoint. Each new
+    // low must be another 3 C down. Never extend a cold start or a flat
+    // signal, and bound total energy even if the reading keeps dropping.
+    if (hot && measuredX10 <= lastFall - 30) {
+      lastFall = measuredX10;
+      sinceFall = 0;
+    }
+    const bool loaded = hot && measuredX10 <= (target - 15) * 10;
+    latched = sinceFall >= noResponseLimit || budgetUsed >= (loaded ? contactLimit : noResponseLimit);
   }
   return latched;
 }
@@ -362,7 +383,28 @@ int32_t getPIDResultX10Watts(TemperatureType_t set_point, TemperatureType_t curr
   // Note on powerStore. On update, if the value is provided in X10 (W) units then inertia shall be provided
   // in X10 (J / °C) units as well.
 
+#ifdef MODEL_HS02B
+  const int32_t limit = getX10WattageLimits();
+  int32_t output = ctrl.update(set_point, current_reading / 10, interval, limit);
+  static int32_t lastTarget = 0, lastReading = 0;
+  static bool atTarget = false;
+  const int32_t error = set_point * 10 - current_reading;
+  if (set_point != lastTarget || set_point < MIN_TEMP_C) {
+    atTarget = false;
+  } else if (error >= -20 && error <= 20) {
+    atTarget = true;
+  }
+  // Apply extra gain only after reaching a steady target. Back off as soon
+  // as the averaged sensor starts recovering to account for filter lag.
+  if (atTarget && error > 10 && current_reading <= lastReading) {
+    output += (error - 10) * 3;
+  }
+  lastTarget = set_point;
+  lastReading = current_reading;
+  return output < limit ? output : limit;
+#else
   return ctrl.update(set_point, current_reading / 10, interval, getX10WattageLimits());
+#endif
 #elif defined(TIP_CONTROL_ARDC1)
   return ctrl.update(set_point, current_reading / 10.0f, interval / 1000.0f, getX10WattageLimits());
 #else
