@@ -27,7 +27,7 @@ void hs02StockPageCommit() {}
     (root / "check.cpp").write_text((core / "Drivers/TipThermoModel.cpp").read_text() + "\n" + model + r"""
 #include <cassert>
 #include <cstdlib>
-static_assert(MAX_TEMP_C == 400 && HARDWARE_MAX_WATTAGE_X10 == 650 && TIP_RESISTANCE == 25, "B limits");
+static_assert(MAX_TEMP_C == 400 && HARDWARE_MAX_WATTAGE_X10 == 650 && TIP_RESISTANCE == 20, "B limits");
 void check(int count, int temp) {
   raw = count * 8;
   assert(abs(TipThermoModel::getTipInCx10() - temp * 10) <= 10);
@@ -74,3 +74,32 @@ int main() {
                     "-I", core / "Drivers", "check.cpp", "-o", "check"], cwd=root, check=True)
     subprocess.run([root / "check"], check=True)
 print("HS-02B conversion tests passed")
+
+# Exercise the firmware PID task and power-to-PWM conversion at 20 Hz.
+host = Path(__file__).resolve().parent / "hs02-stock-emu/host"
+with tempfile.TemporaryDirectory() as tmp:
+    exe = Path(tmp) / "pid"
+    subprocess.run(["c++", "-std=c++17", "-I", host / "pid_shim", "-I", core / "Inc",
+                    "-I", board, "-DMODEL_HS02", "-DMODEL_HS02B", "-o", exe,
+                    host / "pid_host.cpp"], check=True)
+
+    def simulate(frames, limit=40, voltage=200):
+        samples = [(0, 42)] * 32 + frames
+        data = "".join(f"{i * 50} {goal} {temp * 10} {voltage} {limit}\n"
+                       for i, (goal, temp) in enumerate(samples, 1))
+        lines = subprocess.check_output([exe], input=data, text=True).splitlines()
+        assert lines[0] == "20 150 3000 10 40 20"
+        return list(map(int, lines[34:]))
+
+    for v in (90, 120, 150, 200):
+        for limit in (0, 40, 65, 100):
+            pwm = simulate([(320, 42)] * 100 + [(0, 42)] * 10 + [(320, 120)] * 40, limit, v)
+            assert pwm[0] > 0 and not any(pwm[26:]), (v, limit, pwm)
+            assert max(pwm) * (v / 10) ** 2 / 800 <= min(limit or 65, 65) + 0.3
+    warmup = [(320, 42 + i * 4) for i in range(70)]
+    assert simulate(warmup)[-1] > 0
+    assert not any(simulate(warmup + [(0, 200)] * 20)[-20:])
+    assert not any(simulate(warmup + [(320, 340)] * 25)[-15:])
+    assert not any(simulate(warmup + [(450, 400)] * 25)[-15:])
+    assert not any(simulate(warmup + [(320, 220)] * 70)[-20:])
+print("HS-02B PID tests passed")

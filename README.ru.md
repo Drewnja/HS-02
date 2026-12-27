@@ -1,3 +1,5 @@
+> **Экспериментальная ветка HS-02B.** Сборка не прошла проверку на паяльнике. Ссылки на релизы ниже ведут к исходному проекту. [Для версии 1.0.1 сообщали о перегреве](https://github.com/yakory777/HS-02/issues/4). Не используйте её на HS-02B.
+
 <p align="center"><img src="docs/images/banner-ru.png" width="820" alt="HS-02 Modern UI"></p>
 
 <p align="center">

@@ -34,6 +34,31 @@ constexpr TemperatureType_t hs02HighTempRampStartDegC = 350;
 constexpr TickType_t        hs02HighTempRampStepTicks = TICKS_SECOND / 5; // 1C per step, 5C/s
 #endif
 
+#ifdef MODEL_HS02B
+// Check every heat-up, including recovery after a load. At 20 Hz a command
+// of 1 deciwatt for one frame represents 1/200 J. This is a command budget,
+// not a measurement of delivered energy. Only a restart clears the latch.
+static bool hs02bHeatFault(TemperatureType_t target, TemperatureType_t measuredX10, int32_t wattsX10) {
+  static bool latched = false;
+  static int32_t baseline = 0;
+  static uint32_t budgetUsed = 0;
+  if (latched) {
+    return true;
+  }
+  if (target <= 0 || measuredX10 >= target * 10 - 100 || measuredX10 >= baseline + 30) {
+    baseline = measuredX10;
+    budgetUsed = 0;
+  } else if (wattsX10 > 0) {
+    if (budgetUsed == 0) {
+      baseline = measuredX10;
+    }
+    budgetUsed += wattsX10;
+    latched = budgetUsed >= 40 * 200; // 40 J requested without a 3 C rise
+  }
+  return latched;
+}
+#endif
+
 static int32_t getPIDResultX10Watts(TemperatureType_t set_point, TemperatureType_t current_value);
 static void    detectThermalRunaway(const TemperatureType_t currentTipTempInC, const uint32_t x10WattsOut);
 static void    setOutputx10WattsViaFilters(int32_t x10Watts);
@@ -91,11 +116,17 @@ void startPIDTask(void const *argument __unused) {
       TemperatureType_t currentTipTempInCx10 = TipThermoModel::getTipInCx10(true);
 
       PIDTempTarget = currentTempTargetDegC;
-      // Cap the max set point to 450C
+#ifdef MODEL_HS02B
+      // Also constrain existing presets, boost and targets saved by older builds.
+      if (PIDTempTarget > MAX_TEMP_C) {
+        PIDTempTarget = MAX_TEMP_C;
+      }
+#else
       if (PIDTempTarget > 450) {
         // Maximum allowed output
         PIDTempTarget = 450;
       }
+#endif
       // Safety check that not aiming higher than current tip can measure
       if (PIDTempTarget > TipThermoModel::getTipMaxInC()) {
         PIDTempTarget = TipThermoModel::getTipMaxInC();
@@ -127,7 +158,21 @@ void startPIDTask(void const *argument __unused) {
         x10WattsOut = getPIDResultX10Watts(PIDTempTarget, currentTipTempInCx10);
       }
       detectThermalRunaway(currentTipTempInCx10 / 10, PIDTempTarget > 0 ? x10WattsOut : 0);
-      setOutputx10WattsViaFilters(x10WattsOut);
+#ifdef MODEL_HS02B
+      // Bypass even keep-awake pulses when off, disconnected or too hot.
+      const bool fault = hs02bHeatFault(PIDTempTarget, currentTipTempInCx10, x10WattsOut);
+      if (fault) {
+        heaterThermalRunawayCounter = 255;
+      }
+      if (fault || PIDTempTarget <= 0 || currentTipTempInCx10 >= MAX_TEMP_C * 10 || currentTipTempInCx10 >= (PIDTempTarget + 20) * 10) {
+        x10WattsOut = 0;
+        setTipX10Watts(0);
+        resetWatchdog();
+      } else
+#endif
+      {
+        setOutputx10WattsViaFilters(x10WattsOut);
+      }
     } else {
       // ADC interrupt timeout
       setTipPWM(0, false);

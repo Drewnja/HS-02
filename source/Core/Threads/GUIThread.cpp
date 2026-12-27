@@ -119,6 +119,10 @@ OperatingMode guiHandleDraw(void) {
 #endif
   case OperatingMode::StartupLogo:
     showBootLogo();
+#ifdef MODEL_HS02B
+    // Require explicit heater activation, even after upgrading with auto-start saved.
+    newMode = OperatingMode::HomeScreen;
+#else
 
     if (getSettingValue(SettingsOptions::AutoStartMode) == autoStartMode_t::SLEEP) {
       lastMovementTime = lastButtonTime = 0; // We mask the values so that sleep goes until user moves again or presses a button
@@ -133,6 +137,7 @@ OperatingMode guiHandleDraw(void) {
       newMode = OperatingMode::HomeScreen;
     }
 
+#endif
     break;
   default:
     /* Fallthrough */

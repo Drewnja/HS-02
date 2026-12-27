@@ -187,7 +187,7 @@
 #define POWER_LIMIT 40
 #define MAX_POWER_LIMIT 65
 #define HARDWARE_MAX_WATTAGE_X10 650
-#define TIP_RESISTANCE 25 // PR #13 placeholder, tenths of an ohm
+#define TIP_RESISTANCE 20 // Stock B power model, 2.0 ohms (bugparty/IronOS#15)
 #define TIP_PID_KP 20
 #define TIP_PID_KI 150
 #define TIP_PID_KD 3000

@@ -1,3 +1,5 @@
+> **Experimental HS-02B branch.** Hardware verification is pending. Release links below point to upstream builds. Do not use version 1.0.1 on the B due to [reported overheating](https://github.com/yakory777/HS-02/issues/4).
+
 <p align="center"><img src="docs/images/banner-en.png" width="820" alt="HS-02 Modern UI"></p>
 
 <p align="center">

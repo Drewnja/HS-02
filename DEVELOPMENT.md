@@ -137,3 +137,22 @@ motion-sleep), which is why V2.1 "holds temperature more aggressively".
   Official HS-02A files: `bin\0` + LE length. Short 8.3 names are safest.
 - **CH224K**: CFG2/CFG3 = 00 9 V, 01 12 V, 11 15 V, 10 20 V (`applyPDVoltageSetting`).
 - **Screenshots**: `tools/hs02-wasm-preview/render_docs.sh` compiles the real drawing code for the host.
+
+
+## HS-02B bench validation
+
+The power calculation assumes 2.0 ohms as in [the stock controller analysis](https://github.com/bugparty/IronOS/pull/15).
+The PID test harness is adapted from that PR. Boot always enters standby on B.
+The final PWM command is zero at 400 °C or 20 °C above target, and while off.
+A separate latch blocks heating until restart if the controller requests 40 J
+without a 3 °C rise while at least 10 °C below target. This assumes a 20 Hz loop.
+The threshold is experimental and may trip under sustained load. A restarter
+must investigate the fault before applying power again.
+
+Host tests cannot detect a shorted MOSFET, bypassed thermocouple or a damaged tip.
+Before release, verify zero heater current in standby and compare the display
+against an independent tip thermometer on an instrumented bench with a current
+limit and a separate power cutoff. Record the cartridge, its cold resistance,
+supply, firmware hash, peak and stable temperatures. Stop on any uncontrolled
+heating, implausible readings or supply resets. Do not use a previously glowing
+cartridge for validation.
