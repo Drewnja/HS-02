@@ -394,10 +394,22 @@ int32_t getPIDResultX10Watts(TemperatureType_t set_point, TemperatureType_t curr
   } else if (error >= -20 && error <= 20) {
     atTarget = true;
   }
-  // Apply extra gain only after reaching a steady target. Back off as soon
-  // as the averaged sensor starts recovering to account for filter lag.
-  if (atTarget && error > 10 && current_reading <= lastReading) {
-    output += (error - 10) * 5;
+  // Taper the extra contact power with both remaining error and rate of
+  // recovery. A flat or falling reading gets full gain. A fast rebound
+  // cancels it immediately, without a timer holding the heater on.
+  if (atTarget && error > 10) {
+    constexpr int32_t fastRise = 10; // tenths of a degree per 50 ms
+    const int32_t rise = current_reading > lastReading ? current_reading - lastReading : 0;
+    if (rise < fastRise) {
+      // Also remove the boost when the current rate would close the
+      // remaining gap within the four-sample temperature filter window.
+      const int32_t gap = error - 10;
+      const int32_t projected = gap - rise * HS02_TIP_FILTER_LEN;
+      const int32_t tapered = gap * (fastRise - rise) / fastRise;
+      if (projected > 0) {
+        output += 5 * (projected < tapered ? projected : tapered);
+      }
+    }
   }
   lastTarget = set_point;
   lastReading = current_reading;

@@ -146,7 +146,9 @@ The PID test harness is adapted from that PR. Boot always enters standby on B.
 The final PWM command is zero at 400 °C or 20 °C above target, and while off.
 After reaching the target, a falling or steady reading gets another 5 W per
 degree of error beyond 1 °C, subject to the same power limit. The extra term
-disengages on recovery. A separate latch blocks heating until restart after
+tapers during recovery and reaches zero at a rise of 1 °C per 50 ms
+or if the current slope would bring the tip within 1 °C of target in 200 ms.
+There is no timed hold. A separate latch blocks heating until restart after
 40 J without a 3 °C response when more than 10 °C below target. Once within
 2 °C of a target of at least 200 °C, a drop of 15 to 60 °C can qualify for
 up to 85 J total before recovery. Each additional 3 °C fall restarts only

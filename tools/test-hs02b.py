@@ -83,9 +83,9 @@ with tempfile.TemporaryDirectory() as tmp:
                     "-I", board, "-DMODEL_HS02", "-DMODEL_HS02B", "-o", exe,
                     host / "pid_host.cpp"], check=True)
 
-    def simulate(frames, limit=50, voltage=200):
-        samples = [(0, 42)] * 32 + frames
-        data = "".join(f"{i * 50} {goal} {temp * 10} {voltage} {limit}\n"
+    def simulate(frames, limit=50, voltage=200, initial=42):
+        samples = [(0, initial)] * 32 + frames
+        data = "".join(f"{i * 50} {goal} {round(temp * 10)} {voltage} {limit}\n"
                        for i, (goal, temp) in enumerate(samples, 1))
         lines = subprocess.check_output([exe], input=data, text=True).splitlines()
         assert lines[0] == "20 150 2200 10 50 20"
@@ -110,6 +110,19 @@ with tempfile.TemporaryDirectory() as tmp:
     ready = [(320, 320)] * 60
     assert simulate(ready + [(320, 317)] * 14)[-1] >= 32
     assert simulate([(320, 317)] * 60)[-1] < 20
+    # At 20 V and 2 ohms each PWM tick represents 0.5 W. Four samples
+    # of 275.4 C raise the filtered reading in tenths from 275.0 to 275.4.
+    dip = [(280, 280)] * 63 + [(280, 275)] * 8
+    slow = simulate(dip + [(280, 275.4)] * 4, initial=280)[-5:]
+    assert slow == [60, 55, 54, 53, 52], slow
+    cold = simulate(dip + [(280, 275.4)] * 4)[-5:]
+    assert 0 < cold[0] - cold[1] <= 6, cold
+    # A 1 C/frame recovery drops the contact term immediately. Off and
+    # over-temperature must never retain residual power after a dip.
+    assert simulate(dip + [(280, 279)])[-1] <= 10
+    assert simulate(dip + [(0, 275.4)])[-1] == 0
+    assert simulate(dip + [(280, 380)])[-1] == 0
+    assert simulate(dip + [(280, 275.4)], limit=10)[-1] <= 20
     # A hot iron cooling under load must still cut out on a stuck sensor.
     for stuck in (300, 270, 42):
         samples = ready + [(320, stuck)] * 60
