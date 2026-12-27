@@ -46,7 +46,7 @@ static bool hs02bHeatFault(TemperatureType_t target, TemperatureType_t measuredX
   static int32_t previousTarget = 0, lastFall = 0;
   static uint32_t sinceFall = 0;
   constexpr uint32_t noResponseLimit = 40 * 200;
-  constexpr uint32_t contactLimit = 80 * 200;
+  constexpr uint32_t contactLimit = 85 * 200;
   if (latched) {
     return true;
   }
@@ -397,7 +397,7 @@ int32_t getPIDResultX10Watts(TemperatureType_t set_point, TemperatureType_t curr
   // Apply extra gain only after reaching a steady target. Back off as soon
   // as the averaged sensor starts recovering to account for filter lag.
   if (atTarget && error > 10 && current_reading <= lastReading) {
-    output += (error - 10) * 3;
+    output += (error - 10) * 5;
   }
   lastTarget = set_point;
   lastReading = current_reading;

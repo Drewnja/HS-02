@@ -11,7 +11,7 @@
 // Core/BSP/Fnirsi/BSP.cpp: the 20 Hz frame is 400 ticks, 395 of them can heat.
 const uint16_t powerPWM     = 395;
 uint16_t       totalPWM     = 400;
-const int      adcFilterLen = 8; // ADC_FILTER_LEN: getTipRawTemp() averages 8 frames
+const int      adcFilterLen = HS02_TIP_FILTER_LEN;
 
 static uint32_t nowMs;
 static int32_t  tipHistory[adcFilterLen], tipSum;

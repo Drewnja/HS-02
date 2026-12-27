@@ -65,8 +65,8 @@ at `644dc37`. See [the original analysis](docs/hs02-reference.md) and
 [emulator](tools/hs02-stock-emu/README.md). Run `python3 tools/test-hs02b.py` from the root.
 The original images for the optional V1.8 comparison are not bundled.
 
-B uses 68/117/190 nominal ADC counts, a 400 °C target ceiling, 40 W default,
-65 W software limit and PID 20/150/3000 with integral scale 10. These are estimates.
+B uses 68/117/190 nominal ADC counts, a 400 °C target ceiling, 50 W default,
+65 W software limit and PID 20/150/2200 with integral scale 10. These are estimates.
 A retains this fork's PID and measured fallback. Calibration writes use the model's
 stock biases and raw ADC samples. A neutral B page uses the nominal curve without
 the stock 25 °C addition. The wizard cannot distinguish a calibration that encodes
@@ -144,13 +144,14 @@ motion-sleep), which is why V2.1 "holds temperature more aggressively".
 The power calculation assumes 2.0 ohms as in [the stock controller analysis](https://github.com/bugparty/IronOS/pull/15).
 The PID test harness is adapted from that PR. Boot always enters standby on B.
 The final PWM command is zero at 400 °C or 20 °C above target, and while off.
-After reaching the target, a falling or steady reading gets another 3 W per
+After reaching the target, a falling or steady reading gets another 5 W per
 degree of error beyond 1 °C, subject to the same power limit. The extra term
 disengages on recovery. A separate latch blocks heating until restart after
 40 J without a 3 °C response when more than 10 °C below target. Once within
 2 °C of a target of at least 200 °C, a drop of 15 to 60 °C can qualify for
-up to 80 J total before recovery. Each additional 3 °C fall restarts only
+up to 85 J total before recovery. Each additional 3 °C fall restarts only
 the 40 J response check. A 3 °C rise from the low point marks recovery.
+The B tip filter averages four samples (200 ms), the A filter eight.
 This assumes a 20 Hz loop and uses command energy, not measured energy.
 The threshold is experimental and may trip under sustained load. A restarter
 must investigate the fault before applying power again.

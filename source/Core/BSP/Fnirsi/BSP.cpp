@@ -83,7 +83,7 @@ uint16_t getInputVoltageX10(uint16_t divisor, uint8_t sample) {
 
 // Returns either average or instant value. When sample is set the samples from the injected ADC are copied to the filter and then the raw reading is returned
 uint16_t getTipRawTemp(uint8_t sample) {
-  static history<uint16_t, ADC_FILTER_LEN> filter = {{0}, 0, 0};
+  static history<uint16_t, HS02_TIP_FILTER_LEN> filter = {{0}, 0, 0};
   if (sample) {
     uint16_t latestADC = 0;
 

@@ -185,13 +185,14 @@
 
 #if defined(MODEL_HS02B)
 // C210 settings from bugparty/IronOS#13. Verify on a bench before use.
-#define POWER_LIMIT 40
+#define POWER_LIMIT 50
 #define MAX_POWER_LIMIT 65
 #define HARDWARE_MAX_WATTAGE_X10 650
 #define TIP_RESISTANCE 20 // Stock B power model, 2.0 ohms (bugparty/IronOS#15)
 #define TIP_PID_KP 20
 #define TIP_PID_KI 150
-#define TIP_PID_KD 3000
+#define TIP_PID_KD 2200
+#define HS02_TIP_FILTER_LEN 4 // 200 ms at 20 Hz. Leave voltage and handle filtering unchanged.
 #define TIP_PID_INTEGRAL_LIMIT_SCALE 10
 #else
 // HS-02 / HS-02A: C245 tips.
@@ -199,6 +200,7 @@
 #define MAX_POWER_LIMIT    100 // 100W max limit for C245 tip
 #define TIP_RESISTANCE     25  // C245 resistance is ~2.5 Ohm
 #define TIP_PID_KP         55  // Tuned for C245 tip mass
+#define HS02_TIP_FILTER_LEN 8
 #define TIP_PID_KD         6000
 #endif
 

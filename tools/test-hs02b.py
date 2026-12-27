@@ -83,41 +83,49 @@ with tempfile.TemporaryDirectory() as tmp:
                     "-I", board, "-DMODEL_HS02", "-DMODEL_HS02B", "-o", exe,
                     host / "pid_host.cpp"], check=True)
 
-    def simulate(frames, limit=40, voltage=200):
+    def simulate(frames, limit=50, voltage=200):
         samples = [(0, 42)] * 32 + frames
         data = "".join(f"{i * 50} {goal} {temp * 10} {voltage} {limit}\n"
                        for i, (goal, temp) in enumerate(samples, 1))
         lines = subprocess.check_output([exe], input=data, text=True).splitlines()
-        assert lines[0] == "20 150 3000 10 40 20"
+        assert lines[0] == "20 150 2200 10 50 20"
         return list(map(int, lines[34:]))
 
     for v in (90, 120, 150, 200):
-        for limit in (0, 40, 65, 100):
+        for limit in (0, 40, 50, 65, 100):
             pwm = simulate([(320, 42)] * 100 + [(0, 42)] * 10 + [(320, 120)] * 40, limit, v)
             assert pwm[0] > 0 and not any(pwm[26:]), (v, limit, pwm)
             assert max(pwm) * (v / 10) ** 2 / 800 <= min(limit or 65, 65) + 0.3
     warmup = [(320, 42 + i * 4) for i in range(70)]
-    assert simulate(warmup)[-1] > 0
+    # The shorter filter allows braking before the ramp ends. At a stable
+    # 318 C the controller must still be able to heat.
+    assert simulate(warmup + [(320, 318)] * 8)[-1] > 0
     assert not any(simulate(warmup + [(0, 200)] * 20)[-20:])
     assert not any(simulate(warmup + [(320, 340)] * 25)[-15:])
     assert not any(simulate(warmup + [(450, 400)] * 25)[-15:])
     assert not any(simulate(warmup + [(320, 220)] * 70)[-20:])
 
-    # A 3 C sag after reaching target should ask for at least 10 W at
+    # A 3 C sag after reaching target should ask for at least 16 W at
     # 20 V. The same reading during initial warm-up must retain normal gain.
     ready = [(320, 320)] * 60
-    assert simulate(ready + [(320, 317)] * 14)[-1] >= 20
+    assert simulate(ready + [(320, 317)] * 14)[-1] >= 32
     assert simulate([(320, 317)] * 60)[-1] < 20
     # A hot iron cooling under load must still cut out on a stuck sensor.
     for stuck in (300, 270, 42):
         samples = ready + [(320, stuck)] * 60
         assert not any(simulate(samples + [(320, 290)] * 20)[-20:])
+    # At 50 W each 50 ms frame requests 2.5 J. The first cooling frame
+    # is still within the deadband. Frame 35 hits the 85 J contact cutout.
+    contact = simulate(ready + [(320, 299 - i) for i in range(40)])[-40:]
+    assert contact == [100] * 34 + [0] * 6
+    assert simulate([(320, 42)] * 20) == [100] * 16 + [0] * 4
+    assert simulate(ready + [(320, 312)] * 14)[-1] == 100
     # Genuine cooling followed by recovery, with over 40 J requested.
     falling = [(320, 320 - i * 2) for i in range(1, 26)]
     rebound = [(320, 270 + i * 2) for i in range(1, 26)]
     trace = simulate(ready + falling + rebound + [(320, 315)] * 25)
-    assert max(trace[65:85]) == 80 and trace[-1] > 0
+    assert max(trace[65:85]) == 100 and trace[-1] > 0
     assert not any(simulate(ready + falling + [(0, 270)] * 10)[-10:])
-    for limit in (10, 20, 40, 65):
+    for limit in (10, 20, 40, 50, 65):
         assert max(simulate(ready + falling, limit)) <= 2 * limit
 print("HS-02B PID tests passed")
