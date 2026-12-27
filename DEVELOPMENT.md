@@ -148,7 +148,13 @@ After reaching the target, a falling or steady reading gets another 5 W per
 degree of error beyond 1 °C, subject to the same power limit. The extra term
 tapers during recovery and reaches zero at a rise of 1 °C per 50 ms
 or if the current slope would bring the tip within 1 °C of target in 200 ms.
-There is no timed hold. A separate latch blocks heating until restart after
+For the first 20 frames below a previously reached target, a sag of at
+least 0.5 °C on the second or later frame requests a minimum of 10 W per
+degree, capped at 20 W and the configured power limit. This minimum applies
+only to flat or falling readings. It expires until the target is reached again.
+The display shows a filtered estimate of power, not the instantaneous request.
+
+A separate latch blocks heating until restart after
 40 J without a 3 °C response when more than 10 °C below target. Once within
 2 °C of a target of at least 200 °C, a drop of 15 to 60 °C can qualify for
 up to 85 J total before recovery. Each additional 3 °C fall restarts only

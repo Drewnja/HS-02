@@ -110,6 +110,19 @@ with tempfile.TemporaryDirectory() as tmp:
     ready = [(320, 320)] * 60
     assert simulate(ready + [(320, 317)] * 14)[-1] >= 32
     assert simulate([(320, 317)] * 60)[-1] < 20
+    # Small contact sags after reaching 280 C, sampled at 20 Hz. At
+    # 20 V each PWM tick represents 0.5 W. The floor expires after 20
+    # frames and must respect lower user limits and release immediately.
+    hot = [(280, 280)] * 63
+    sag = hot + [(280, 279)] * 24
+    response = simulate(sag, initial=280)[-24:]
+    assert response[3:20] == [20] * 17 and max(response[20:]) < 20
+    assert simulate(hot + [(280, 278)] * 8, initial=280)[-1] == 40
+    assert max(simulate(sag, initial=280, limit=5)) <= 10
+    assert simulate(hot + [(280, 279)] * 6 + [(280, 280)], initial=280)[-1] < 20
+    assert simulate(hot + [(280, 279)] * 6 + [(0, 279)], initial=280)[-1] == 0
+    assert simulate([(280, 279)] * 10, initial=279)[-1] < 20
+    assert simulate(hot + [(280, 279.8)] * 8, initial=280)[-1] < 10
     # At 20 V and 2 ohms each PWM tick represents 0.5 W. Four samples
     # of 275.4 C raise the filtered reading in tenths from 275.0 to 275.4.
     dip = [(280, 280)] * 63 + [(280, 275)] * 8

@@ -411,6 +411,28 @@ int32_t getPIDResultX10Watts(TemperatureType_t set_point, TemperatureType_t curr
       }
     }
   }
+  // A small sag after reaching target used to stay below the contact
+  // gain threshold. Require consecutive samples and exclude warm-up.
+  // Expire the floor on a persistent low reading until target is regained.
+  static bool armed = false;
+  static uint8_t below = 0;
+  if (set_point != lastTarget || set_point < MIN_TEMP_C || interval > TICKS_100MS) {
+    armed = false;
+    below = 0;
+  } else if (error <= 0) {
+    armed = true;
+    below = 0;
+  } else if (armed) {
+    if (++below > 20) {
+      armed = false;
+    } else if (below >= 2 && error >= 5 && current_reading <= lastReading) {
+      // Deciwatts per tenth of a degree. Use a floor, not an additive pulse.
+      const int32_t floorX10 = error < 20 ? error * 10 : 200;
+      if (output < floorX10) {
+        output = floorX10;
+      }
+    }
+  }
   lastTarget = set_point;
   lastReading = current_reading;
   return output < limit ? output : limit;
