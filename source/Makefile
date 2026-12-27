@@ -626,14 +626,15 @@ Core/Gen/Translation.%.cpp $(OUTPUT_DIR)/Core/Gen/translation.files/%.pickle: ..
 		$*
 
 # Shared generated translations must follow model changes even without clean.
-Core/Gen/.model-$(model):
+# With .SECONDARY a missing intermediate stamp alone does not force a rebuild.
+ifeq ($(wildcard Core/Gen/.model-$(model)),)
+.PHONY: Core/Gen/macros.txt
+endif
+Core/Gen/macros.txt: Makefile $(DEVICE_BSP_DIR)/configuration.h
 	@mkdir -p Core/Gen
 	@rm -f Core/Gen/.model-*
-	@touch $@
-
-Core/Gen/macros.txt: Makefile Core/Gen/.model-$(model) $(DEVICE_BSP_DIR)/configuration.h
-	@test -d "$(CURDIR)/Core/Gen" || mkdir -p "$(CURDIR)/Core/Gen"
 	echo "#include <configuration.h>" | $(CC) -dM -E $(CFLAGS) -MF "$(CURDIR)/Core/Gen/macros.tmp" - > "$(CURDIR)/Core/Gen/macros.txt"
+	@touch Core/Gen/.model-$(model)
 
 # The recipes to produce compressed translation data
 
