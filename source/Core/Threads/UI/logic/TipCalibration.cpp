@@ -17,7 +17,6 @@
 #ifdef LCD_160x80
 
 bool     hs02WriteTipCal(uint32_t c140, uint32_t c240, uint32_t c340); // ThermoModel.cpp
-uint32_t hs02TipCountX10FromuV(uint32_t tipuV);                        // ThermoModel.cpp
 extern uint8_t heaterThermalRunawayCounter;
 
 namespace {
@@ -131,11 +130,9 @@ OperatingMode gui_tipCalibration(const ButtonState buttons, guiContext *cxt) {
     if (!ready) {
       beep(20); // not stable yet
     } else {
-      // The model (with stock-format calibration) outputs curve(count) - 25 C + handle temperature,
-      // so for the display to equal the thermometer the curve must give: truth + 25 C - handle.
-      const uint32_t tipuV   = TipThermoModel::convertTipRawADCTouV(getTipRawTemp(0));
-      countX10[step]         = (int32_t)hs02TipCountX10FromuV(tipuV);
-      truthX10[step]         = (int32_t)st.state2 * 10 + 250 - (int32_t)getHandleTemperature(0);
+      // Both stock curves use raw ADC counts and add 25 C after interpolation.
+      countX10[step] = (int32_t)getTipRawTemp(0) * 10 / 8;
+      truthX10[step] = (int32_t)st.state2 * 10 - 250;
       beep(80);
       st.state1 = step + 1;
       st.state2 = 0;

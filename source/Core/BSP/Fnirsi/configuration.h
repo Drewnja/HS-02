@@ -6,8 +6,8 @@
  *
  */
 
-#if !defined(MODEL_HS02) && !defined(MODEL_HS02A) && !defined(MODEL_HS02B)
-#error "No model defined!"
+#if defined(MODEL_HS02A) + defined(MODEL_HS02B) != 1
+#error "Select exactly one HS-02 variant"
 #endif
 
 // NOTE: MODEL_HS02 is the family flag shared by HS02/HS02A/HS02B (all use the
@@ -27,7 +27,12 @@
  */
 
 #define SLEEP_TEMP         150 // Default sleep temperature
+#ifdef MODEL_HS02B
+#define BOOST_TEMP 380
+#else
 #define BOOST_TEMP         420 // Default boost temp.
+#endif
+
 #define BOOST_MODE_ENABLED 1   // 0: Disable 1: Enable
 
 /**
@@ -145,10 +150,6 @@
 // Vin_max = (3.3*(r1+r2))/(r2)
 // vdiv = (32768*4)/(vin_max*10)
 
-// #if defined(MODEL_HS02A) + defined(MODEL_HS02B) > 1
-// #error "Multiple models defined!"
-// #endif
-
 #define I2C_SOFT_BUS_1
 #define ACCEL_I2CBB1
 #define ACCEL_KXTJ3
@@ -163,8 +164,13 @@
 #define PRESET_TEMP_2          330
 #define PRESET_TEMP_3          360
 #define DEFAULT_PD_VOLTAGE     3   // 0 = 9V, 1 = 12V, 2 = 15V, 3 = 20V (CH224K CFG2/CFG3)
+#ifdef MODEL_HS02B
+#define MAX_TEMP_C 400
+#define MAX_TEMP_F 750
+#else
 #define MAX_TEMP_C             450 // Max soldering temp selectable °C
 #define MAX_TEMP_F             850 // Max soldering temp selectable °F
+#endif
 #define MIN_TEMP_C             10  // Min soldering temp selectable °C
 #define MIN_TEMP_F             50  // Min soldering temp selectable °F
 #define MIN_BOOST_TEMP_C       250 // The min settable temp for boost mode °C
@@ -177,13 +183,15 @@
 #define CALIBRATION_OFFSET 900 // 900 - Default adc offset in uV
 
 #if defined(MODEL_HS02B)
-// HS-02B: C210 micro-tips. Tuned PID below; power limits intentionally match
-// the C245 branch (60W default / 100W max) — same CH224K 20V front-end.
-#define POWER_LIMIT        60  // 60W default limit
-#define MAX_POWER_LIMIT    100 // 100W max limit for HS-02B
-#define TIP_RESISTANCE     26  // C210 resistance is 2.5 - 2.7 Ohm (2.6 Ohm nominal)
-#define TIP_PID_KP         40  // Tuned for C210 micro-tip thermal response
-#define TIP_PID_KD         4500
+// C210 settings from bugparty/IronOS#13. Verify on a bench before use.
+#define POWER_LIMIT 40
+#define MAX_POWER_LIMIT 65
+#define HARDWARE_MAX_WATTAGE_X10 650
+#define TIP_RESISTANCE 25 // PR #13 placeholder, tenths of an ohm
+#define TIP_PID_KP 20
+#define TIP_PID_KI 150
+#define TIP_PID_KD 3000
+#define TIP_PID_INTEGRAL_LIMIT_SCALE 10
 #else
 // HS-02 / HS-02A: C245 tips.
 #define POWER_LIMIT        60  // 60W default limit for C245 tip
@@ -197,12 +205,14 @@
 #define POWER_LIMIT_STEPS  5
 #define OP_AMP_GAIN_STAGE  57
 
+#ifndef MODEL_HS02B
 #define HARDWARE_MAX_WATTAGE_X10 1000    // 100W
 
-/// Use PID Control
-#define TIP_CONTROL_PID
 #define TIP_PID_KI              700  // Integral climb rate is proportional to error
 #define TIP_PID_INTEGRAL_LIMIT_SCALE 30 // Default 5 caps integral at ~4.9W; 30 (~29W) covers measured heavy-load losses
+
+#endif
+#define TIP_CONTROL_PID
 
 /// Default Control if no other controller is defined
 #define TIP_THERMAL_MASS        0    // Not used for PID

@@ -331,8 +331,14 @@ CPUFLAGS=-mcpu=cortex-m4  \
 # tested on HS-02A) writes lowercase "bin"; this fork found HS-02B wants uppercase "BIN".
 # Override with: make model=HS02A FNIRSI_HEADER_TAG=BIN
 ifeq ($(model),HS02B)
+DEV_GLOBAL_DEFS+=-D MODEL_HS02
 FNIRSI_HEADER_TAG?=BIN
 else
+ifeq ($(model),HS02)
+DEV_GLOBAL_DEFS+=-D MODEL_HS02A
+else
+DEV_GLOBAL_DEFS+=-D MODEL_HS02
+endif
 FNIRSI_HEADER_TAG?=bin
 endif
 CUSTOM_FORMAT_CMD=$(HOST_PYTHON) ${DEVICE_BSP_DIR}/Scripts/add_header.py $(FNIRSI_HEADER_TAG)
@@ -619,7 +625,13 @@ Core/Gen/Translation.%.cpp $(OUTPUT_DIR)/Core/Gen/translation.files/%.pickle: ..
 		--large-font "$(LARGE_FONT)" \
 		$*
 
-Core/Gen/macros.txt: Makefile
+# Shared generated translations must follow model changes even without clean.
+Core/Gen/.model-$(model):
+	@mkdir -p Core/Gen
+	@rm -f Core/Gen/.model-*
+	@touch $@
+
+Core/Gen/macros.txt: Makefile Core/Gen/.model-$(model) $(DEVICE_BSP_DIR)/configuration.h
 	@test -d "$(CURDIR)/Core/Gen" || mkdir -p "$(CURDIR)/Core/Gen"
 	echo "#include <configuration.h>" | $(CC) -dM -E $(CFLAGS) -MF "$(CURDIR)/Core/Gen/macros.tmp" - > "$(CURDIR)/Core/Gen/macros.txt"
 
